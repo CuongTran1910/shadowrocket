@@ -1,5 +1,5 @@
-#!name=Locket VIP v3
-#!desc=Gold trọn đời + Video 60s có tiếng + Caption VIP + Photobooth/Khung + Fix tab AI cho Locket bản mới (patch config thật, không dùng config cứng cũ)
+#!name=Locket VIP v4
+#!desc=Gold trọn đời + Video 60s có tiếng + Caption VIP + Photobooth/Khung + fix hàng filter AI (patch config thật, không phá khoá JSON)
 #!category=CuongTran
 
 [Rule]
@@ -26,18 +26,18 @@ DOMAIN-SUFFIX,ingest.sentry.io,REJECT
 
 [Script]
 # --- 1. RevenueCat: Gold trọn đời ---
-revenuecat = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/[^\/]+)?$), script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_revenuecat_response.js?v=20261212_9, requires-body=true, max-size=-1, timeout=60
-deleteHeader_RC = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_revenuecat_request.js?v=20261212_9, timeout=60
+revenuecat = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/[^\/]+)?$), script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_revenuecat_response.js?v=20261212_10, requires-body=true, max-size=-1, timeout=60
+deleteHeader_RC = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_revenuecat_request.js?v=20261212_10, timeout=60
 
 # --- 2. Remote Config: patch trực tiếp cấu hình thật (V3) ---
-deleteHeader_Firebase = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_firebase_request.js?v=20261212_9, timeout=60
-locket_rc = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_remote_v3.js?v=20261212_9, requires-body=true, max-size=-1, timeout=60
+deleteHeader_Firebase = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_firebase_request.js?v=20261212_10, timeout=60
+locket_rc = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_remote_v4.js?v=20261212_10, requires-body=true, max-size=-1, timeout=60
 
 # --- 3. Locket API: huy hiệu Gold + mở ảnh khoá ---
-locket_api = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_filter_response.js?v=20261212_9, requires-body=true, max-size=-1, timeout=60
+locket_api = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_filter_response.js?v=20261212_10, requires-body=true, max-size=-1, timeout=60
 
 # --- 4. AI Filter / Photobooth: chặn lỗi "không áp dụng được bộ lọc" ---
-locket_pb_req = type=http-request, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_pb_req.js?v=20261212_9, requires-body=true, max-size=-1, timeout=60
+locket_pb_req = type=http-request, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_pb_req.js?v=20261212_10, requires-body=true, max-size=-1, timeout=60
 
 [Host]
 firebaseremoteconfigrealtime.googleapis.com = 0.0.0.0
