@@ -1,6 +1,6 @@
 #!name=Locket VIP
 #!desc=Mở khóa Locket Gold trọn đời + Quay video 60s có tiếng + AI Filter Photobooth + Caption tiếng Việt VIP + Chặn QC. By Xwuan
-#!category=Xwuan VIP
+#!category=CuongTran
 
 [Rule]
 # Chặn QUIC/UDP để ép dùng TCP/HTTP
