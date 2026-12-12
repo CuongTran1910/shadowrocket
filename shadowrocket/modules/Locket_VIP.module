@@ -1,5 +1,5 @@
-#!name=Locket VIP v4
-#!desc=Gold trọn đời + Video 60s có tiếng + Caption VIP + Photobooth/Khung + fix hàng filter AI (patch config thật, không phá khoá JSON)
+#!name=Locket VIP v5
+#!desc=Gold tron doi + Video 60s co tieng + Caption VIP + AI/Fotobooth + hang filter day du (inject camera_filter_config)
 #!category=CuongTran
 
 [Rule]
@@ -29,9 +29,9 @@ DOMAIN-SUFFIX,ingest.sentry.io,REJECT
 revenuecat = type=http-response, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts$|subscribers(\/[^\/]+)?$), script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_revenuecat_response.js?v=20261212_10, requires-body=true, max-size=-1, timeout=60
 deleteHeader_RC = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+\/(receipts|subscribers), script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_revenuecat_request.js?v=20261212_10, timeout=60
 
-# --- 2. Remote Config: patch trực tiếp cấu hình thật (V3) ---
+# --- 2. Remote Config: inject filter config + patch cau hinh that (V5) ---
 deleteHeader_Firebase = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_firebase_request.js?v=20261212_10, timeout=60
-locket_rc = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_remote_v4.js?v=20261212_10, requires-body=true, max-size=-1, timeout=60
+locket_rc = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_remote_v5.js?v=20261212_12, requires-body=true, max-size=-1, timeout=60
 
 # --- 3. Locket API: huy hiệu Gold + mở ảnh khoá ---
 locket_api = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/.+, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_filter_response.js?v=20261212_10, requires-body=true, max-size=-1, timeout=60
