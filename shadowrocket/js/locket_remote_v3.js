@@ -1,130 +1,97 @@
 /**
- * locket_remote_v3.js
- * Patch TRỰC TIẾP cấu hình Remote Config thật của Locket (không dùng config cứng cũ).
- * - Không thay thế danh sách filter => tab AI / Photobooth / Caption của bản Locket mới vẫn còn
- * - Bật Gold, video 60s có tiếng, caption VIP, filter AI, bỏ paywall
- * - Tự thích nghi khi Locket đổi tên khoá (quét theo mẫu)
+ * locket_remote_v4.js  (2026-12-12)
+ * Patch Remote Config cua Locket theo kieu "chi sua, khong dung lai".
+ * - Chi dong vao khoa dang true/false (boolean that) => khong lam vo JSON/config/sheet
+ * - Khong doi templateVersion, khong xoa khoa nao
+ * - Bat Gold / video 60s co tieng / caption VIP / AI filter / bo paywall
  */
-
 (function () {
     var body = $response && $response.body;
     if (!body) return $done({});
 
     var obj;
     try { obj = JSON.parse(body); } catch (e) { return $done({}); }
-    if (!obj || typeof obj !== "object") return $done({});
-
-    var entries = obj.entries;
+    var entries = obj && obj.entries;
     if (!entries || typeof entries !== "object") return $done({});
 
-    // ---- đọc / ghi entry, hỗ trợ cả dạng chuỗi và dạng {value: "..."} ----
+    function isBoolLike(s) {
+        return s === "true" || s === "false" || s === "1" || s === "0";
+    }
     function getVal(k) {
         var v = entries[k];
-        if (v && typeof v === "object") return v.value;
+        if (v && typeof v === "object" && !Array.isArray(v)) return v.value;
         return v;
     }
     function setVal(k, v) {
         var cur = entries[k];
-        if (cur && typeof cur === "object" && !Array.isArray(cur)) {
-            cur.value = String(v);
-        } else {
-            entries[k] = String(v);
-        }
+        if (cur && typeof cur === "object" && !Array.isArray(cur)) cur.value = String(v);
+        else entries[k] = String(v);
     }
 
-    var TRUTHY = { "true": 1, "1": 1, "yes": 1, "on": 1, "enabled": 1 };
+    // Tuyet doi khong dung vao khoa chua cau truc (JSON / danh sach / sheet / layout)
+    var STRUCT = /(sheet|json|_list$|^list_|_list_|sheet_|config|_map$|layout|payload|schema|theme_data|filter_list|filters$)/i;
 
-    // ---- 1. feature_gates: mở hết ----
-    var fgRaw = getVal("feature_gates");
-    if (fgRaw) {
-        try {
-            var fg = JSON.parse(fgRaw);
-            for (var k in fg) {
-                if (typeof fg[k] === "string") fg[k] = "enabled";
-                else if (typeof fg[k] === "boolean") fg[k] = true;
-            }
-            setVal("feature_gates", JSON.stringify(fg));
-        } catch (e) {}
-    }
-
-    // ---- 2. quét toàn bộ khoá, sửa theo mẫu ----
-    var videoRe = /(duration|max_seconds|_sec$|seconds$|max_size|size_mb|size_bytes)/i;
-    var videoScope = /(video|camera_roll|camera|trim|record|moment|gold)/i;
-    var enableRe = /^(ai_|camera_ai|generative|likeness|face_filter|avatar|styled?|gold_|locket_gold)/i;
-    var enableSuffix = /(_enabled|_enable|_free|_unlocked|_allowed|_available)$/i;
-    var disableRe = /(upsell|paywall|requires_gold|gold_only|is_locked|_locked|show_paywall|subscription_required|force_paywall)/i;
-    var aiQuotaRe = /(ai_quota|ai_camera_free_limit|ai_free_generations|ai_credits)/i;
+    var ENABLE_NAME = /(gold|ai|camera|filter|video|caption|sound|audio|microphone|moment|photobooth|roll|trim|generative|likeness)/i;
+    var ENABLE_SUFFIX = /(_enabled|_enable|_unlocked|_allowed|_available|_free|_on)$/i;
+    var DISABLE_NAME = /(upsell|paywall|requires_gold|require_gold|gold_only|is_locked|_locked$|subscription_required|force_paywall|upsell_enabled)/i;
+    var NUM_NAME = /(duration|max_seconds|maxsec|_sec$|seconds$)/i;
+    var NUM_SKIP = /(cache|size|_ms$|interval|timeout|delay)/i;
+    var NUM_SCOPE = /(video|camera|moment|roll|gold|trim|record)/i;
 
     for (var key in entries) {
         if (!Object.prototype.hasOwnProperty.call(entries, key)) continue;
+        if (STRUCT.test(key)) continue;
+
         var val = getVal(key);
         if (val === undefined || val === null) continue;
         var s = String(val);
 
-        // giới hạn thời lượng video -> 60
-        if (videoRe.test(key) && videoScope.test(key) && /^-?\d+(\.\d+)?$/.test(s)) {
-            if (key.indexOf("size") === -1 && parseFloat(s) < 60) setVal(key, s.indexOf(".") > -1 ? "60.0" : "60");
+        // 1) gioi han thoi luong video: chi so nguyen/thuc, chi khoa thoi luong
+        if (NUM_NAME.test(key) && NUM_SCOPE.test(key) && !NUM_SKIP.test(key) && /^-?\d+(\.\d+)?$/.test(s)) {
+            var n = parseFloat(s);
+            if (n > 0 && n < 60) setVal(key, s.indexOf(".") > -1 ? "60.0" : "60");
             continue;
         }
 
-        // quota AI -> rất lớn
-        if (aiQuotaRe.test(key) && /^-?\d+$/.test(s)) {
-            setVal(key, "999999");
-            continue;
-        }
+        // 2) chi xu ly khoa dang boolean that
+        if (!isBoolLike(s)) continue;
 
-        // bật các cờ AI / filter / gold
-        if (enableRe.test(key) && (enableSuffix.test(key) || /^(ai_|camera_ai|generative_ai|likeness)/i.test(key))) {
-            if (s === "false" || s === "0") setVal(key, "true");
-            continue;
-        }
-
-        // tắt upsell / paywall / khoá
-        if (disableRe.test(key) && (s === "true" || s === "1")) {
+        // 3) bo upsell / paywall / khoa
+        if (DISABLE_NAME.test(key) && (s === "true" || s === "1")) {
             setVal(key, "false");
             continue;
         }
+
+        // 4) bat co gold / ai / filter / video / caption / sound
+        if (ENABLE_NAME.test(key) && ENABLE_SUFFIX.test(key) && (s === "false" || s === "0")) {
+            setVal(key, "true");
+            continue;
+        }
     }
 
-    // ---- 3. các khoá then chốt (ghi đè chắc chắn) ----
-    var FORCE_TRUE = [
-        "gold_enabled", "locket_gold_enabled", "gold_badge_profile_menu", "gold_badge_in_profile_menu",
-        "gold_since_badge", "gold_custom_app_icons", "gold_custom_app_icons_profile_menu",
-        "gold_camera_themes", "gold_camera_themes_profile_menu", "gold_moments_enabled",
-        "ai_enabled", "ai_camera", "ai_camera_enabled", "ai_camera_free",
-        "ai_filters_enabled", "ai_filters_free", "ai_stickers_enabled",
-        "generative_ai_enabled", "ai_moment_generation_enabled", "ai_moments_enabled",
-        "camera_filter_enabled", "camera_filters_enabled", "camera_filter_sheet_enabled",
-        "camera_filter_picker_enabled", "camera_filter_viewer_enabled", "camera_filter_sheet",
-        "camera_roll_enabled", "camera_roll_video_enabled", "camera_roll_video_upload_enabled",
-        "camera_roll_video_sound_enabled", "camera_roll_preview_enabled",
-        "longer_video_enabled", "longer_videos_enabled", "video_enabled", "video_sound_enabled",
-        "microphone_enabled", "camera_microphone_enabled", "audio_enabled", "sound_enabled",
-        "captions_enabled", "long_captions", "overlay_navigator_enabled",
-        "music_caption_enabled", "link_caption_link_enabled",
-        "holiday_filters_enabled", "holiday_filters_unlocked", "holiday_filter_unlocked",
-        "activity_bar_enabled", "android_gold_subscription_override"
-    ];
-    for (var i = 0; i < FORCE_TRUE.length; i++) {
-        if (entries[FORCE_TRUE[i]] !== undefined) setVal(FORCE_TRUE[i], "true");
+    // 5) feature_gates: chi doi "disabled" -> "enabled", khong dung khoa la
+    var fgRaw = getVal("feature_gates");
+    if (fgRaw && typeof fgRaw === "string") {
+        try {
+            var fg = JSON.parse(fgRaw);
+            var changed = false;
+            for (var fk in fg) {
+                if (typeof fg[fk] === "string" && /^(disabled|locked|off|false|coming_soon)$/i.test(fg[fk])) {
+                    fg[fk] = "enabled";
+                    changed = true;
+                } else if (fg[fk] === false) {
+                    fg[fk] = true;
+                    changed = true;
+                }
+            }
+            if (changed) setVal("feature_gates", JSON.stringify(fg));
+        } catch (e) {}
     }
 
-    var FORCE_FALSE = [
-        "require_gold_for_ai_filters", "ai_filter_upsell", "ai_paywall_enabled",
-        "camera_filter_upsell", "camera_filters_upsell", "holiday_filters_upsell",
-        "history_gold_upsell_slot_config", "android_subscribe_gold_button_enabled",
-        "ai_viewing_requires_gold", "reset_non_gold_app_icon_enabled"
-    ];
-    for (var j = 0; j < FORCE_FALSE.length; j++) {
-        if (entries[FORCE_FALSE[j]] !== undefined) setVal(FORCE_FALSE[j], "false");
-    }
-
-    // ---- 4. cache: ép app nhận cấu hình mới ----
-    setVal("cache_ttl_seconds", "0");
-    setVal("client_cache_ttl_sec", "0");
-    setVal("camera_filter_fetch_cache_max_age_seconds", "0");
+    // 6) ep app lay lai config moi (chi cache, khong dong vao templateVersion)
+    if (entries["camera_filter_fetch_cache_max_age_seconds"] !== undefined) setVal("camera_filter_fetch_cache_max_age_seconds", "0");
+    if (entries["cache_ttl_seconds"] !== undefined && /^\d+$/.test(String(getVal("cache_ttl_seconds")))) setVal("cache_ttl_seconds", "0");
     obj.state = "UPDATE";
-    obj.templateVersion = String(Date.now());
 
     return $done({ body: JSON.stringify(obj) });
 })();
