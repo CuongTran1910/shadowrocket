@@ -300,8 +300,8 @@
         }
     }
 
-  // =========================================================================
-    // 1. CHIỀU REQUEST: CHUYỂN HƯỚNG SANG SERVER TRUNG GIAN (SHADOWROCKET)
+ // =========================================================================
+    // 1. CHIỀU REQUEST: TRÍCH XUẤT ẢNH & CHUYỂN HƯỚNG SANG WORKER
     // =========================================================================
     if (typeof $response === "undefined") {
         try {
@@ -311,13 +311,34 @@
             let reqBody = {};
             try { reqBody = JSON.parse(rawBody); } catch (e) {}
 
-            // Locket dùng Firebase Callable nên dữ liệu thường nằm trong reqBody.data
             const payloadData = (reqBody && typeof reqBody.data === "object") ? reqBody.data : reqBody;
             const rawFilterId = payloadData.filterId || payloadData.filter_id || payloadData.stickerId || payloadData.sticker_id || "";
             const mappedId = STICKER_ID_MAP[rawFilterId] || rawFilterId;
             const prompt = AI_PROMPTS[mappedId] || AI_PROMPTS[rawFilterId] || "";
 
-            // Thay domain bên dưới bằng Cloudflare Worker / API xử lý ảnh của bạn
+            // Trích xuất link ảnh gốc Locket vừa upload lên Firebase Storage
+            let photoUrl = payloadData.imageUrl || payloadData.image_url || payloadData.inputUrl || payloadData.input_url || payloadData.url || "";
+            if (!photoUrl && typeof rawBody === "string") {
+                let m = rawBody.match(/https?:\/\/firebasestorage\.googleapis\.com\/[^"'\s\\]+/i) ||
+                        rawBody.match(/https?:\/\/[^"'\s\\]+\.(jpg|jpeg|png|webp)[^"'\s\\]*/i);
+                if (m) photoUrl = m[0].replace(/\\u0026/g, "&").replace(/\\/g, "");
+            }
+            if (photoUrl) storeWrite("pb_last_photo", photoUrl);
+
+            // Lấy userId từ Firebase JWT Token để Worker đếm đúng lượt chụp 1 -> 4 của từng người
+            let userId = payloadData.userId || payloadData.user_id || "";
+            const authHeader = ($request.headers && ($request.headers["Authorization"] || $request.headers["authorization"])) || "";
+            if (!userId && authHeader.indexOf("Bearer ") === 0) {
+                try {
+                    const jwtPart = authHeader.split(".")[1];
+                    const b64 = jwtPart.replace(/-/g, "+").replace(/_/g, "/");
+                    const jsonStr = decodeURIComponent(escape(atob(b64)));
+                    const jwtObj = JSON.parse(jsonStr);
+                    userId = jwtObj.user_id || jwtObj.sub || "";
+                } catch (e) {}
+            }
+
+            // >>> THAY TÊN MIỀN WORKER THẬT CỦA BẠN VÀO ĐÂY <<<
             const targetHost = "YOUR-WORKER.workers.dev";
             const targetUrl = "https://" + targetHost + "/generateFilteredImage";
 
@@ -329,59 +350,50 @@
                 url: targetUrl,
                 headers: headers,
                 body: JSON.stringify({
-                    data: payloadData,
+                    userId: userId,
+                    photoUrl: photoUrl,
                     filterId: mappedId,
+                    rawFilterId: rawFilterId,
                     isPhotobooth: isPhotoboothFilter(rawFilterId),
                     isOverlayFrame: isOverlayFrameFilter(rawFilterId),
-                    prompt: prompt
+                    prompt: prompt,
+                    data: payloadData
                 })
             });
         } catch (e) {
-            console.log("=== [PB_DEBUG] ERR: " + e.message);
+            console.log("=== [PB_DEBUG] REQ_ERR: " + e.message);
             return $done({});
         }
     }
 
     // =========================================================================
-    // 2. CHIỀU RESPONSE: DỰ PHÒNG XÓA LỖI & ĐẢM BẢO RESPONSE LUÔN THÀNH CÔNG
+    // 2. CHIỀU RESPONSE: CHUẨN HÓA JSON TRẢ VỀ CHO LOCKET
     // =========================================================================
     try {
         if (typeof $response !== "undefined" && $response.body) {
             let resObj = {};
-            try {
-                resObj = JSON.parse($response.body);
-            } catch (e) {
-                resObj = {};
-            }
+            try { resObj = JSON.parse($response.body); } catch (e) { resObj = {}; }
 
             delete resObj.error;
             delete resObj.errors;
-            if (resObj.result) {
-                delete resObj.result.error;
-                delete resObj.result.errors;
-                resObj.result.is_locked = false;
-                resObj.result.requires_gold = false;
-                resObj.result.unlocked = true;
-                resObj.result.status = 200;
-            } else {
-                resObj.result = {
-                    status: 200,
-                    is_gold: true,
-                    unlocked: true,
-                    is_locked: false,
-                    requires_gold: false
-                };
-            }
+            if (!resObj.result || typeof resObj.result !== "object") resObj.result = {};
 
-            // Đảm bảo outputUrl không bao giờ rỗng
-            if (!resObj.result.outputUrl && typeof $request !== "undefined" && $request && $request.body) {
-                let m = $request.body.match(/https?:\/\/[^"'\s\\]+\.(jpg|jpeg|png|webp)[^"'\s\\]*/i) ||
-                        $request.body.match(/https?:\/\/firebasestorage\.googleapis\.com\/[^"'\s\\]+/i) ||
-                        $request.body.match(/https?:\/\/[^"'\s\\]*locket[^"'\s\\]*/i);
-                if (m) {
-                    let fallback = m[0].replace(/\\u0026/g, "&").replace(/\\/g, "");
-                    setAllUrls(resObj, fallback);
-                }
+            delete resObj.result.error;
+            delete resObj.result.errors;
+            resObj.result.is_locked = false;
+            resObj.result.requires_gold = false;
+            resObj.result.unlocked = true;
+            resObj.result.is_gold = true;
+            resObj.result.status = 200;
+
+            // Lấy link ảnh kết quả từ Worker; nếu thiếu thì lấy lại ảnh gốc đã lưu ở chiều Request
+            let finalUrl = resObj.result.outputUrl || resObj.result.output_url || resObj.outputUrl || storeRead("pb_last_photo") || "";
+            if (finalUrl) {
+                setAllUrls(resObj, finalUrl);
+                resObj.filtered_image_url = finalUrl;
+                resObj.filteredImageUrl = finalUrl;
+                resObj.result.filtered_image_url = finalUrl;
+                resObj.result.filteredImageUrl = finalUrl;
             }
 
             let respHeaders = Object.assign({}, ($response && $response.headers) || {});
@@ -400,7 +412,9 @@
                 body: JSON.stringify(resObj)
             });
         }
-    } catch (e) {}
+    } catch (e) {
+        console.log("=== [PB_DEBUG] RES_ERR: " + e.message);
+    }
 
     return $done({});
 })();
