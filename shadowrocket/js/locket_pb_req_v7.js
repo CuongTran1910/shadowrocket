@@ -300,83 +300,47 @@
         }
     }
 
-   // =========================================================================
-    // 1. CHIỀU REQUEST: BẮT MỌI REQUEST /generateFilteredImage & TRẢ VỀ 200 OK
+  // =========================================================================
+    // 1. CHIỀU REQUEST: CHUYỂN HƯỚNG SANG SERVER TRUNG GIAN (SHADOWROCKET)
     // =========================================================================
     if (typeof $response === "undefined") {
         try {
             if (!$request) return $done({});
 
             let rawBody = $request.body || "";
-            console.log("=== [PB_DEBUG] URL: " + $request.url);
-            console.log("=== [PB_DEBUG] BODY_SAMPLE: " + String(rawBody).substring(0, 600));
-
             let reqBody = {};
             try { reqBody = JSON.parse(rawBody); } catch (e) {}
 
-            // 1. Tìm URL ảnh nếu app có gửi kèm
-            let photoUrl = reqBody.imageUrl || reqBody.image_url || reqBody.inputUrl || reqBody.input_url || reqBody.url || reqBody.downloadUrl || reqBody.download_url || "";
-            if (!photoUrl && reqBody.data && typeof reqBody.data === "object") {
-                photoUrl = reqBody.data.imageUrl || reqBody.data.image_url || reqBody.data.url || reqBody.data.inputUrl || "";
-            }
-            if (!photoUrl && typeof rawBody === "string") {
-                let m = rawBody.match(/https?:\/\/[^"'\s\\]+\.(jpg|jpeg|png|webp)[^"'\s\\]*/i) ||
-                        rawBody.match(/https?:\/\/firebasestorage\.googleapis\.com\/[^"'\s\\]+/i);
-                if (m) photoUrl = m[0].replace(/\\u0026/g, "&").replace(/\\/g, "");
-            }
+            // Locket dùng Firebase Callable nên dữ liệu thường nằm trong reqBody.data
+            const payloadData = (reqBody && typeof reqBody.data === "object") ? reqBody.data : reqBody;
+            const rawFilterId = payloadData.filterId || payloadData.filter_id || payloadData.stickerId || payloadData.sticker_id || "";
+            const mappedId = STICKER_ID_MAP[rawFilterId] || rawFilterId;
+            const prompt = AI_PROMPTS[mappedId] || AI_PROMPTS[rawFilterId] || "";
 
-            // 2. Nếu app gửi dạng binary/base64 không có URL, dùng tạm ảnh khung mẫu hợp lệ từ CDN để app không báo lỗi tải ảnh
-            if (!photoUrl) {
-                photoUrl = "https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/assets/frames/photobooth_4cut.png";
-            }
+            // Thay domain bên dưới bằng Cloudflare Worker / API xử lý ảnh của bạn
+            const targetHost = "YOUR-WORKER.workers.dev";
+            const targetUrl = "https://" + targetHost + "/generateFilteredImage";
 
-            const payload = JSON.stringify({
-                outputUrl: photoUrl,
-                output_url: photoUrl,
-                filtered_image_url: photoUrl,
-                filteredImageUrl: photoUrl,
-                url: photoUrl,
-                imageUrl: photoUrl,
-                image_url: photoUrl,
-                status: 200,
-                result: {
-                    outputUrl: photoUrl,
-                    output_url: photoUrl,
-                    filtered_image_url: photoUrl,
-                    filteredImageUrl: photoUrl,
-                    url: photoUrl,
-                    imageUrl: photoUrl,
-                    image_url: photoUrl,
-                    status: 200,
-                    data: {
-                        outputUrl: photoUrl,
-                        output_url: photoUrl,
-                        filtered_image_url: photoUrl,
-                        filteredImageUrl: photoUrl,
-                        url: photoUrl,
-                        imageUrl: photoUrl,
-                        image_url: photoUrl
-                    }
-                }
-            });
+            let headers = Object.assign({}, $request.headers || {});
+            headers["Host"] = targetHost;
+            headers["Content-Type"] = "application/json; charset=utf-8";
 
             return $done({
-                response: {
-                    status: 200,
-                    headers: {
-                        "Content-Type": "application/json; charset=utf-8",
-                        "Access-Control-Allow-Origin": "*"
-                    },
-                    body: payload
-                }
+                url: targetUrl,
+                headers: headers,
+                body: JSON.stringify({
+                    data: payloadData,
+                    filterId: mappedId,
+                    isPhotobooth: isPhotoboothFilter(rawFilterId),
+                    isOverlayFrame: isOverlayFrameFilter(rawFilterId),
+                    prompt: prompt
+                })
             });
         } catch (e) {
             console.log("=== [PB_DEBUG] ERR: " + e.message);
             return $done({});
         }
     }
-
-    
 
     // =========================================================================
     // 2. CHIỀU RESPONSE: DỰ PHÒNG XÓA LỖI & ĐẢM BẢO RESPONSE LUÔN THÀNH CÔNG
