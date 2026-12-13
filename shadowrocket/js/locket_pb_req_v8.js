@@ -7,7 +7,7 @@
 
 (function () {
     // >>> THAY LINK VERCEL CUA BAN O DONG DUOI DAY <<<
-    const VERCEL_API_URL = "https://shadowrocket-yk7s.vercel.app/";;
+    const VERCEL_API_URL = "https://shadowrocket-yk7s.vercel.app/";
 
     // "square" = 1200x1200 (vua khit o vuong Locket, khong bi cat logo/chu o duoi khung)
     // "raw"    = 1200x1650 (giu nguyen ty le goc cua file PNG)
@@ -310,29 +310,35 @@
 
     // CHUAN CU PHAP SHADOWROCKET: Mock phan hoi tai http-request PHAI boc trong response: { ... }
     function buildMock200Response(outputUrl) {
+        const urlFields = {
+            outputUrl: outputUrl,
+            output_url: outputUrl,
+            filtered_image_url: outputUrl,
+            filteredImageUrl: outputUrl,
+            transformed_image_url: outputUrl,
+            transformedImageUrl: outputUrl,
+            generated_image_url: outputUrl,
+            generatedImageUrl: outputUrl,
+            processed_image_url: outputUrl,
+            result_url: outputUrl,
+            resultUrl: outputUrl,
+            download_url: outputUrl,
+            downloadUrl: outputUrl,
+            image_url: outputUrl,
+            imageUrl: outputUrl,
+            media_url: outputUrl,
+            photo_url: outputUrl,
+            url: outputUrl
+        };
         return {
             response: {
                 status: 200,
                 headers: {
-                    "Content-Type": "application/json; charset=utf-8",
-                    "Access-Control-Allow-Origin": "*"
+                    "content-type": "application/json; charset=utf-8",
+                    "access-control-allow-origin": "*"
                 },
                 body: JSON.stringify({
-                    result: {
-                        outputUrl: outputUrl,
-                        output_url: outputUrl,
-                        url: outputUrl,
-                        imageUrl: outputUrl,
-                        image_url: outputUrl,
-                        status: 200,
-                        data: {
-                            outputUrl: outputUrl,
-                            output_url: outputUrl,
-                            url: outputUrl,
-                            imageUrl: outputUrl,
-                            image_url: outputUrl
-                        }
-                    }
+                    result: Object.assign({ status: 200, data: urlFields }, urlFields)
                 })
             }
         };
@@ -382,7 +388,13 @@
             let fidLower = String(rawFid || "").toLowerCase();
             let photoUrl = extractPhotoUrl(reqBody, rawStr);
 
-            console.log("[PB_V8] fid=" + rawFid + " hasPhoto=" + (photoUrl ? "1" : "0") + " body=" + String(rawStr).slice(0, 300));
+            let dbgBody = rawStr;
+            try {
+                let cp = JSON.parse(rawStr);
+                if (cp && cp.data && cp.data.analytics) delete cp.data.analytics;
+                dbgBody = JSON.stringify(cp);
+            } catch (e) {}
+            console.log("[PB_V8] fid=" + rawFid + " hasPhoto=" + (photoUrl ? "1" : "0") + " body=" + String(dbgBody).slice(0, 800));
 
             let headers = Object.assign({}, ($request && $request.headers) || {});
             for (let k of Object.keys(headers)) {
@@ -423,7 +435,7 @@
                     let stepUrl = VERCEL_API_URL +
                         "?mode=step&step=" + session.photos.length +
                         "&frame=" + encodeURIComponent(frameKey) +
-                        "&p1=" + encodeURIComponent(photoUrl);
+                        "&p1=" + encodeURIComponent(photoUrl) + "&ext=.jpg";
                     console.log("[PB_V8] Shot " + session.photos.length + "/4 -> " + stepUrl);
                     return $done(buildMock200Response(stepUrl));
                 } else {
@@ -435,7 +447,7 @@
                         "&p1=" + encodeURIComponent(p[0]) +
                         "&p2=" + encodeURIComponent(p[1]) +
                         "&p3=" + encodeURIComponent(p[2]) +
-                        "&p4=" + encodeURIComponent(p[3]);
+                        "&p4=" + encodeURIComponent(p[3]) + "&ext=.jpg";
                     console.log("[PB_V8] Shot 4/4 MERGE -> " + mergeUrl);
                     return $done(buildMock200Response(mergeUrl));
                 }
@@ -451,7 +463,7 @@
                 let singleUrl = VERCEL_API_URL +
                     "?mode=single&fit=" + encodeURIComponent(OUTPUT_FIT) +
                     "&frame=" + encodeURIComponent(frameKey) +
-                    "&p1=" + encodeURIComponent(photoUrl);
+                    "&p1=" + encodeURIComponent(photoUrl) + "&ext=.jpg";
                 console.log("[PB_V8] Single Frame -> " + singleUrl);
                 return $done(buildMock200Response(singleUrl));
             }
@@ -485,6 +497,7 @@
     // =========================================================================
     try {
         if (typeof $response !== "undefined" && $response.body) {
+            console.log("[PB_V8_RES] status=" + ($response.status || $response.statusCode || 200) + " body=" + String($response.body).slice(0, 600));
             let status = $response.status || $response.statusCode || 200;
             let resObj = {};
             try { resObj = JSON.parse($response.body); } catch (e) { resObj = {}; }
@@ -512,7 +525,7 @@
                 delete respHeaders["content-length"];
                 delete respHeaders["Transfer-Encoding"];
                 delete respHeaders["transfer-encoding"];
-                respHeaders["Content-Type"] = "application/json; charset=utf-8";
+                respHeaders["content-type"] = "application/json; charset=utf-8";
 
                 return $done({
                     status: 200,
