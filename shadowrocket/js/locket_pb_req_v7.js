@@ -300,7 +300,24 @@
         }
     }
 
- // =========================================================================
+ function decodeJwtUserId(authHeader) {
+        if (!authHeader || authHeader.indexOf("Bearer ") !== 0) return "";
+        try {
+            const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let str = authHeader.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+            while (str.length % 4 !== 0) str += "=";
+            let output = "";
+            for (let bc = 0, bs = 0, buffer, i = 0; (buffer = str.charAt(i++)); ~buffer && (bs = bc % 4 ? bs * 64 + buffer : buffer, bc++ % 4) ? (output += String.fromCharCode(255 & (bs >> ((-2 * bc) & 6)))) : 0) {
+                buffer = chars.indexOf(buffer);
+            }
+            const jwtObj = JSON.parse(decodeURIComponent(escape(output)));
+            return jwtObj.user_id || jwtObj.sub || "";
+        } catch (e) {
+            return "";
+        }
+    }
+
+    // =========================================================================
     // 1. CHIỀU REQUEST: TRÍCH XUẤT ẢNH & CHUYỂN HƯỚNG SANG WORKER
     // =========================================================================
     if (typeof $response === "undefined") {
@@ -312,7 +329,7 @@
             try { reqBody = JSON.parse(rawBody); } catch (e) {}
 
             const payloadData = (reqBody && typeof reqBody.data === "object") ? reqBody.data : reqBody;
-            const rawFilterId = payloadData.filterId || payloadData.filter_id || payloadData.stickerId || payloadData.sticker_id || "";
+            const rawFilterId = payloadData.filterId || payloadData.filter_id || payloadData.stickerId || payloadData.sticker_id || payloadData.presetId || payloadData.preset_id || "";
             const mappedId = STICKER_ID_MAP[rawFilterId] || rawFilterId;
             const prompt = AI_PROMPTS[mappedId] || AI_PROMPTS[rawFilterId] || "";
 
@@ -324,41 +341,39 @@
             }
             if (photoUrl) storeWrite("pb_last_photo", photoUrl);
 
-            let userId = payloadData.userId || payloadData.user_id || "";
             const authHeader = ($request.headers && ($request.headers["Authorization"] || $request.headers["authorization"])) || "";
-            if (!userId && authHeader.indexOf("Bearer ") === 0) {
-                try {
-                    const jwtPart = authHeader.split(".")[1];
-                    let b64 = jwtPart.replace(/-/g, "+").replace(/_/g, "/");
-                    while (b64.length % 4 !== 0) b64 += "=";
-                    const jsonStr = decodeURIComponent(escape(atob(b64)));
-                    const jwtObj = JSON.parse(jsonStr);
-                    userId = jwtObj.user_id || jwtObj.sub || "";
-                } catch (e) {}
-            }
+            let userId = payloadData.userId || payloadData.user_id || decodeJwtUserId(authHeader);
 
             const targetHost = "yellow-union-a997.cuongit1910.workers.dev";
             const targetUrl = "https://" + targetHost + "/generateFilteredImage";
 
             let headers = Object.assign({}, $request.headers || {});
-            delete headers["Content-Length"];
-            delete headers["content-length"];
+            Object.keys(headers).forEach(function (k) {
+                const lk = k.toLowerCase();
+                if (k.charAt(0) === ":" || lk === "content-length" || lk === "host" || lk === "accept-encoding") {
+                    delete headers[k];
+                }
+            });
             headers["Host"] = targetHost;
             headers["Content-Type"] = "application/json; charset=utf-8";
+
+            const workerPayload = {
+                userId: userId,
+                photoUrl: photoUrl,
+                filterId: mappedId,
+                rawFilterId: rawFilterId,
+                isPhotobooth: isPhotoboothFilter(rawFilterId),
+                isOverlayFrame: isOverlayFrameFilter(rawFilterId),
+                prompt: prompt,
+                data: payloadData
+            };
+
+            console.log("=== [PB_REQ] uid=" + userId + " | rawFilter=" + rawFilterId + " | hasPhoto=" + (photoUrl ? "1" : "0") + " | rawKeys=" + Object.keys(payloadData).join(","));
 
             return $done({
                 url: targetUrl,
                 headers: headers,
-                body: JSON.stringify({
-                    userId: userId,
-                    photoUrl: photoUrl,
-                    filterId: mappedId,
-                    rawFilterId: rawFilterId,
-                    isPhotobooth: isPhotoboothFilter(rawFilterId),
-                    isOverlayFrame: isOverlayFrameFilter(rawFilterId),
-                    prompt: prompt,
-                    data: payloadData
-                })
+                body: JSON.stringify(workerPayload)
             });
         } catch (e) {
             console.log("=== [PB_DEBUG] REQ_ERR: " + e.message);
@@ -370,9 +385,10 @@
     // 2. CHIỀU RESPONSE: CHUẨN HÓA JSON TRẢ VỀ CHO LOCKET
     // =========================================================================
     try {
-        if (typeof $response !== "undefined" && $response.body) {
+        if (typeof $response !== "undefined") {
+            console.log("=== [PB_RES] status=" + $response.status + " | body=" + String($response.body || "").slice(0, 300));
             let resObj = {};
-            try { resObj = JSON.parse($response.body); } catch (e) { resObj = {}; }
+            try { resObj = JSON.parse($response.body || "{}"); } catch (e) { resObj = {}; }
 
             delete resObj.error;
             delete resObj.errors;
@@ -396,12 +412,12 @@
             }
 
             let respHeaders = Object.assign({}, ($response && $response.headers) || {});
-            delete respHeaders["Content-Encoding"];
-            delete respHeaders["content-encoding"];
-            delete respHeaders["Content-Length"];
-            delete respHeaders["content-length"];
-            delete respHeaders["Transfer-Encoding"];
-            delete respHeaders["transfer-encoding"];
+            Object.keys(respHeaders).forEach(function (k) {
+                const lk = k.toLowerCase();
+                if (k.charAt(0) === ":" || lk === "content-encoding" || lk === "content-length" || lk === "transfer-encoding") {
+                    delete respHeaders[k];
+                }
+            });
             respHeaders["Content-Type"] = "application/json; charset=utf-8";
             respHeaders["Access-Control-Allow-Origin"] = "*";
 
