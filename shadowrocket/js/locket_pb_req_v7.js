@@ -300,64 +300,84 @@
         }
     }
 
-    // =========================================================================
-    // 1. CHIỀU REQUEST: XỬ LÝ GENERATE FILTERED IMAGE (MOCK 200 OK NGAY TẠI REQUEST)
+   // =========================================================================
+    // 1. CHIỀU REQUEST: BẮT MỌI REQUEST /generateFilteredImage & TRẢ VỀ 200 OK
     // =========================================================================
     if (typeof $response === "undefined") {
         try {
             if (!$request) return $done({});
 
-            let reqBody = {};
-            if ($request.body) {
-                try {
-                    reqBody = JSON.parse($request.body);
-                } catch (e) {
-                    reqBody = {};
-                }
-            }
+            let rawBody = $request.body || "";
+            console.log("=== [PB_DEBUG] URL: " + $request.url);
+            console.log("=== [PB_DEBUG] BODY_SAMPLE: " + String(rawBody).substring(0, 600));
 
-            // Trích xuất photoUrl hoặc base64 từ body
+            let reqBody = {};
+            try { reqBody = JSON.parse(rawBody); } catch (e) {}
+
+            // 1. Tìm URL ảnh nếu app có gửi kèm
             let photoUrl = reqBody.imageUrl || reqBody.image_url || reqBody.inputUrl || reqBody.input_url || reqBody.url || reqBody.downloadUrl || reqBody.download_url || "";
             if (!photoUrl && reqBody.data && typeof reqBody.data === "object") {
-                photoUrl = reqBody.data.imageUrl || reqBody.data.image_url || reqBody.data.url || reqBody.data.inputUrl || reqBody.data.imageBase64 || reqBody.data.image_base64 || "";
+                photoUrl = reqBody.data.imageUrl || reqBody.data.image_url || reqBody.data.url || reqBody.data.inputUrl || "";
             }
-            if (!photoUrl) {
-                let b64 = reqBody.imageBase64 || reqBody.image_base64 || reqBody.imageData || reqBody.image || "";
-                if (b64 && typeof b64 === "string") {
-                    photoUrl = b64.startsWith("data:") ? b64 : ("data:image/jpeg;base64," + b64);
-                }
-            }
-            if (!photoUrl && $request.body && typeof $request.body === "string") {
-                let m = $request.body.match(/https?:\/\/[^"'\s\\]+\.(jpg|jpeg|png|webp)[^"'\s\\]*/i) ||
-                        $request.body.match(/https?:\/\/firebasestorage\.googleapis\.com\/[^"'\s\\]+/i) ||
-                        $request.body.match(/https?:\/\/[^"'\s\\]*locket[^"'\s\\]*/i);
+            if (!photoUrl && typeof rawBody === "string") {
+                let m = rawBody.match(/https?:\/\/[^"'\s\\]+\.(jpg|jpeg|png|webp)[^"'\s\\]*/i) ||
+                        rawBody.match(/https?:\/\/firebasestorage\.googleapis\.com\/[^"'\s\\]+/i);
                 if (m) photoUrl = m[0].replace(/\\u0026/g, "&").replace(/\\/g, "");
             }
 
-            if (photoUrl) {
-                return $done(buildMock200Response(photoUrl));
+            // 2. Nếu app gửi dạng binary/base64 không có URL, dùng tạm ảnh khung mẫu hợp lệ từ CDN để app không báo lỗi tải ảnh
+            if (!photoUrl) {
+                photoUrl = "https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/assets/frames/photobooth_4cut.png";
             }
 
-            // Xử lý Photobooth & Khung & Filter AI:
-            // Mock phản hồi HTTP 200 OK ngay tại request, trả về trực tiếp photoUrl của người dùng
-            // Điều này giải quyết triệt để lỗi "Không thể áp dụng bộ lọc", Locket sẽ nhận diện ảnh hợp lệ 100%
-            // và áp dụng lớp viền Photobooth/Sticker trực tiếp trên máy người dùng mà không cần phụ thuộc server
-            if (photoUrl) {
-                return $done(buildMock200Response(photoUrl));
-            }
-
-            // Nếu không tìm thấy photoUrl trong body, xóa sạch cache header để request không bị 304
-            let headers = Object.assign({}, ($request && $request.headers) || {});
-            for (let k of Object.keys(headers)) {
-                if (['if-none-match', 'if-modified-since', 'x-revenuecat-etag'].includes(k.toLowerCase())) {
-                    delete headers[k];
+            const payload = JSON.stringify({
+                outputUrl: photoUrl,
+                output_url: photoUrl,
+                filtered_image_url: photoUrl,
+                filteredImageUrl: photoUrl,
+                url: photoUrl,
+                imageUrl: photoUrl,
+                image_url: photoUrl,
+                status: 200,
+                result: {
+                    outputUrl: photoUrl,
+                    output_url: photoUrl,
+                    filtered_image_url: photoUrl,
+                    filteredImageUrl: photoUrl,
+                    url: photoUrl,
+                    imageUrl: photoUrl,
+                    image_url: photoUrl,
+                    status: 200,
+                    data: {
+                        outputUrl: photoUrl,
+                        output_url: photoUrl,
+                        filtered_image_url: photoUrl,
+                        filteredImageUrl: photoUrl,
+                        url: photoUrl,
+                        imageUrl: photoUrl,
+                        image_url: photoUrl
+                    }
                 }
-            }
-            return $done({ headers: headers });
+            });
+
+            return $done({
+                response: {
+                    status: 200,
+                    headers: {
+                        "Content-Type": "application/json; charset=utf-8",
+                        "Access-Control-Allow-Origin": "*"
+                    },
+                    body: payload
+                }
+            });
         } catch (e) {
+            console.log("=== [PB_DEBUG] ERR: " + e.message);
             return $done({});
         }
     }
+
+    return $done({});
+})();
 
     // =========================================================================
     // 2. CHIỀU RESPONSE: DỰ PHÒNG XÓA LỖI & ĐẢM BẢO RESPONSE LUÔN THÀNH CÔNG
