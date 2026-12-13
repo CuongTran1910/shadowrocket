@@ -316,16 +316,26 @@
                 }
             }
 
-            // Trích xuất photoUrl từ body
+            // Trích xuất photoUrl hoặc base64 từ body
             let photoUrl = reqBody.imageUrl || reqBody.image_url || reqBody.inputUrl || reqBody.input_url || reqBody.url || reqBody.downloadUrl || reqBody.download_url || "";
             if (!photoUrl && reqBody.data && typeof reqBody.data === "object") {
-                photoUrl = reqBody.data.imageUrl || reqBody.data.image_url || reqBody.data.url || reqBody.data.inputUrl || "";
+                photoUrl = reqBody.data.imageUrl || reqBody.data.image_url || reqBody.data.url || reqBody.data.inputUrl || reqBody.data.imageBase64 || reqBody.data.image_base64 || "";
+            }
+            if (!photoUrl) {
+                let b64 = reqBody.imageBase64 || reqBody.image_base64 || reqBody.imageData || reqBody.image || "";
+                if (b64 && typeof b64 === "string") {
+                    photoUrl = b64.startsWith("data:") ? b64 : ("data:image/jpeg;base64," + b64);
+                }
             }
             if (!photoUrl && $request.body && typeof $request.body === "string") {
                 let m = $request.body.match(/https?:\/\/[^"'\s\\]+\.(jpg|jpeg|png|webp)[^"'\s\\]*/i) ||
                         $request.body.match(/https?:\/\/firebasestorage\.googleapis\.com\/[^"'\s\\]+/i) ||
                         $request.body.match(/https?:\/\/[^"'\s\\]*locket[^"'\s\\]*/i);
                 if (m) photoUrl = m[0].replace(/\\u0026/g, "&").replace(/\\/g, "");
+            }
+
+            if (photoUrl) {
+                return $done(buildMock200Response(photoUrl));
             }
 
             // Xử lý Photobooth & Khung & Filter AI:
