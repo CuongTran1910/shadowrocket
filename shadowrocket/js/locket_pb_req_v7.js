@@ -330,8 +330,9 @@
             // Điều này giải quyết triệt để lỗi "Không thể áp dụng bộ lọc", Locket sẽ nhận diện ảnh hợp lệ 100%
             // và áp dụng lớp viền Photobooth/Sticker trực tiếp trên máy người dùng mà không cần phụ thuộc server
             if (photoUrl) {
-                return $done(buildMock200Response(photoUrl));
-            }
+    console.log("[Photobooth] Image URL detected");
+    return $done({});
+}
 
             // Nếu không tìm thấy photoUrl trong body, xóa sạch cache header để request không bị 304
             let headers = Object.assign({}, ($request && $request.headers) || {});
