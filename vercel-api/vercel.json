@@ -1,9 +1,13 @@
 {
-  "regions": [
-    "sin1"
+  "regions": ["sin1"],
+  "rewrites": [
+    {
+      "source": "/api/pb",
+      "destination": "/api/index"
+    }
   ],
   "functions": {
-    "api/pb.py": {
+    "api/index.py": {
       "maxDuration": 30,
       "includeFiles": "api/frames/**"
     }
