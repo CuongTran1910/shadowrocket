@@ -7,7 +7,7 @@
 
 (function () {
     // >>> THAY LINK VERCEL CUA BAN O DONG DUOI DAY <<<
-    const VERCEL_API_URL = "https://THAY-TEN-APP-CUA-BAN.vercel.app/api/pb";
+    const VERCEL_API_URL = "https://shadowrocket-yk7s.vercel.app/";;
 
     // "square" = 1200x1200 (vua khit o vuong Locket, khong bi cat logo/chu o duoi khung)
     // "raw"    = 1200x1650 (giu nguyen ty le goc cua file PNG)
