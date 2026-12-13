@@ -76,7 +76,7 @@
         "bob": "bob_cut",
         "stk_dio_bearded": "beard",
         "bearded": "beard",
-        "stk_dio_bearded_holiday": "bearded",
+        "stk_dio_bearded_holiday": "beard",
         "stk_dio_sweat_hearts": "sweet_hearts",
         "sweat_hearts": "sweet_hearts",
         "stk_dio_elf": "elf_cutout",
@@ -339,6 +339,7 @@
                         rawBody.match(/https?:\/\/[^"'\s\\]+\.(jpg|jpeg|png|webp)[^"'\s\\]*/i);
                 if (m) photoUrl = m[0].replace(/\\u0026/g, "&").replace(/\\/g, "");
             }
+            let photoBase64 = payloadData.image || payloadData.imageData || payloadData.image_data || payloadData.imageBase64 || payloadData.base64 || "";
             if (photoUrl) storeWrite("pb_last_photo", photoUrl);
 
             const authHeader = ($request.headers && ($request.headers["Authorization"] || $request.headers["authorization"])) || "";
@@ -350,7 +351,7 @@
             let headers = Object.assign({}, $request.headers || {});
             Object.keys(headers).forEach(function (k) {
                 const lk = k.toLowerCase();
-                if (k.charAt(0) === ":" || lk === "content-length" || lk === "host" || lk === "accept-encoding") {
+                if (k.charAt(0) === ":" || lk === "content-length" || lk === "host" || lk === "accept-encoding" || lk === "connection" || lk === "transfer-encoding") {
                     delete headers[k];
                 }
             });
@@ -360,6 +361,7 @@
             const workerPayload = {
                 userId: userId,
                 photoUrl: photoUrl,
+                photoBase64: photoBase64,
                 filterId: mappedId,
                 rawFilterId: rawFilterId,
                 isPhotobooth: isPhotoboothFilter(rawFilterId),
@@ -368,7 +370,7 @@
                 data: payloadData
             };
 
-            console.log("=== [PB_REQ] uid=" + userId + " | rawFilter=" + rawFilterId + " | hasPhoto=" + (photoUrl ? "1" : "0") + " | rawKeys=" + Object.keys(payloadData).join(","));
+            console.log("=== [PB_REQ] uid=" + userId + " | rawFilter=" + rawFilterId + " | hasPhoto=" + (photoUrl ? "1" : "0") + " | hasB64=" + (photoBase64 ? "1" : "0") + " | rawKeys=" + Object.keys(payloadData).join(","));
 
             return $done({
                 url: targetUrl,
@@ -402,7 +404,11 @@
             resObj.result.is_gold = true;
             resObj.result.status = 200;
 
-            let finalUrl = resObj.result.outputUrl || resObj.result.output_url || resObj.outputUrl || storeRead("pb_last_photo") || "";
+            const rData = (resObj.result && resObj.result.data) || resObj.data || {};
+            let finalUrl = resObj.result.outputUrl || resObj.result.output_url || resObj.result.imageUrl || resObj.result.url ||
+                           rData.outputUrl || rData.output_url || rData.imageUrl || rData.url ||
+                           resObj.outputUrl || resObj.imageUrl || resObj.url ||
+                           storeRead("pb_last_photo") || "";
             if (finalUrl) {
                 setAllUrls(resObj, finalUrl);
                 resObj.filtered_image_url = finalUrl;
