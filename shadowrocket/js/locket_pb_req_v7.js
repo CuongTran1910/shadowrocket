@@ -238,29 +238,32 @@
     }
 
     function buildMock200Response(outputUrl) {
-        return {
-            status: 200,
-            headers: {
-                "Content-Type": "application/json; charset=utf-8",
-                "Access-Control-Allow-Origin": "*"
-            },
-            body: JSON.stringify({
-                result: {
+        const payload = JSON.stringify({
+            result: {
+                outputUrl: outputUrl,
+                output_url: outputUrl,
+                url: outputUrl,
+                imageUrl: outputUrl,
+                image_url: outputUrl,
+                status: 200,
+                data: {
                     outputUrl: outputUrl,
                     output_url: outputUrl,
                     url: outputUrl,
                     imageUrl: outputUrl,
-                    image_url: outputUrl,
-                    status: 200,
-                    data: {
-                        outputUrl: outputUrl,
-                        output_url: outputUrl,
-                        url: outputUrl,
-                        imageUrl: outputUrl,
-                        image_url: outputUrl
-                    }
+                    image_url: outputUrl
                 }
-            })
+            }
+        });
+        return {
+            response: {
+                status: 200,
+                headers: {
+                    "Content-Type": "application/json; charset=utf-8",
+                    "Access-Control-Allow-Origin": "*"
+                },
+                body: payload
+            }
         };
     }
 
