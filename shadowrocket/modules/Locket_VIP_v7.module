@@ -38,7 +38,8 @@ locket_rc = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.google
 locket_api = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/.+, script-path=https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/js/locket_api_v7.js?v=20261213_v7, requires-body=true, max-size=-1, timeout=60
 
 # --- 4. AI Filter / Photobooth: chan loi "khong ap dung duoc bo loc" ---
-locket_pb_req = type=http-request, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/js/locket_pb_req_v7.js?v=20261213_v7, requires-body=true, max-size=-1, timeout=60
+locket_pb_req = type=http-request, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/js/locket_pb_req_v7.js?v=20261213_v7b, requires-body=true, max-size=-1, timeout=60
+locket_pb_res = type=http-response, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/js/locket_pb_req_v7.js?v=20261213_v7b, requires-body=true, max-size=-1, timeout=60
 
 [Host]
 firebaseremoteconfigrealtime.googleapis.com = 0.0.0.0
