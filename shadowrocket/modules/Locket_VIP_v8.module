@@ -34,12 +34,12 @@ deleteHeader_RC = type=http-request, pattern=^https:\/\/api\.revenuecat\.com\/.+
 deleteHeader_Firebase = type=http-request, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/js/locket_firebase_request_v7.js?v=20261213_v8, timeout=60
 locket_rc = type=http-response, pattern=^https?:\/\/firebaseremoteconfig\.googleapis\.com\/.+, script-path=https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/js/locket_remote_v7.js?v=20261213_v8, requires-body=true, max-size=-1, timeout=60
 
-# --- 3. Locket API: Gold badge + ep duration 60s ---
-locket_api = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/.+, script-path=https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/js/locket_api_v7.js?v=20261213_v8, requires-body=true, max-size=-1, timeout=60
+# --- 3. AI Filter / Photobooth 4-Cut PNG Composer ---
+locket_pb_req = type=http-request, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_pb_req_v8.js?v=20261213_v11, requires-body=true, max-size=-1, timeout=60, debug=1
+locket_pb_res = type=http-response, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_pb_req_v8.js?v=20261213_v11, requires-body=true, max-size=-1, timeout=60, debug=1
 
-# --- 4. AI Filter / Photobooth 4-Cut PNG Composer (v8 - doc truc tiep tu GitHub) ---
-locket_pb_req = type=http-request, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_pb_req_v8.js?v=20261213_v10, requires-body=true, max-size=-1, timeout=60, debug=1
-locket_pb_res = type=http-response, pattern=^https?:\/\/[^\/]+\/generateFilteredImage.*, script-path=https://raw.githubusercontent.com/CuongTran1910/shadowrocket/main/shadowrocket/js/locket_pb_req_v8.js?v=20261213_v10, requires-body=true, max-size=-1, timeout=60, debug=1
+# --- 4. Locket API: Gold badge + ep duration 60s (bo qua generateFilteredImage) ---
+locket_api = type=http-response, pattern=^https?:\/\/api\.locketcamera\.com\/(?!generateFilteredImage).+, script-path=https://cdn.jsdelivr.net/gh/CuongTran1910/shadowrocket@main/shadowrocket/js/locket_api_v7.js?v=20261213_v8, requires-body=true, max-size=-1, timeout=60
 
 [Host]
 firebaseremoteconfigrealtime.googleapis.com = 0.0.0.0
