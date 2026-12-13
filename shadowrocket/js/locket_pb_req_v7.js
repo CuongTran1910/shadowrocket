@@ -316,7 +316,6 @@
             const mappedId = STICKER_ID_MAP[rawFilterId] || rawFilterId;
             const prompt = AI_PROMPTS[mappedId] || AI_PROMPTS[rawFilterId] || "";
 
-            // Trích xuất link ảnh gốc Locket vừa upload lên Firebase Storage
             let photoUrl = payloadData.imageUrl || payloadData.image_url || payloadData.inputUrl || payloadData.input_url || payloadData.url || "";
             if (!photoUrl && typeof rawBody === "string") {
                 let m = rawBody.match(/https?:\/\/firebasestorage\.googleapis\.com\/[^"'\s\\]+/i) ||
@@ -325,24 +324,25 @@
             }
             if (photoUrl) storeWrite("pb_last_photo", photoUrl);
 
-            // Lấy userId từ Firebase JWT Token để Worker đếm đúng lượt chụp 1 -> 4 của từng người
             let userId = payloadData.userId || payloadData.user_id || "";
             const authHeader = ($request.headers && ($request.headers["Authorization"] || $request.headers["authorization"])) || "";
             if (!userId && authHeader.indexOf("Bearer ") === 0) {
                 try {
                     const jwtPart = authHeader.split(".")[1];
-                    const b64 = jwtPart.replace(/-/g, "+").replace(/_/g, "/");
+                    let b64 = jwtPart.replace(/-/g, "+").replace(/_/g, "/");
+                    while (b64.length % 4 !== 0) b64 += "=";
                     const jsonStr = decodeURIComponent(escape(atob(b64)));
                     const jwtObj = JSON.parse(jsonStr);
                     userId = jwtObj.user_id || jwtObj.sub || "";
                 } catch (e) {}
             }
 
-            // >>> THAY TÊN MIỀN WORKER THẬT CỦA BẠN VÀO ĐÂY <<<
-            const targetHost = "YOUR-WORKER.workers.dev";
+            const targetHost = "yellow-union-a997.cuongit1910.workers.dev";
             const targetUrl = "https://" + targetHost + "/generateFilteredImage";
 
             let headers = Object.assign({}, $request.headers || {});
+            delete headers["Content-Length"];
+            delete headers["content-length"];
             headers["Host"] = targetHost;
             headers["Content-Type"] = "application/json; charset=utf-8";
 
@@ -386,7 +386,6 @@
             resObj.result.is_gold = true;
             resObj.result.status = 200;
 
-            // Lấy link ảnh kết quả từ Worker; nếu thiếu thì lấy lại ảnh gốc đã lưu ở chiều Request
             let finalUrl = resObj.result.outputUrl || resObj.result.output_url || resObj.outputUrl || storeRead("pb_last_photo") || "";
             if (finalUrl) {
                 setAllUrls(resObj, finalUrl);
